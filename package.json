@@ -1,0 +1,39 @@
+{
+  "name": "smartledger-backend-js",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "JavaScript implementation of the SmartLedger backend, built alongside the TypeScript version.",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "prisma:generate": "prisma generate --schema prisma/schema.prisma",
+    "prisma:migrate": "prisma migrate dev --schema prisma/schema.prisma",
+    "prisma:studio": "prisma studio --schema prisma/schema.prisma",
+    "db:check": "node scripts/check-db.js",
+    "smtp:check": "node scripts/check-smtp.js",
+    "db:verify-clean": "node scripts/verify-clean-database.js",
+    "seed": "node scripts/seed.js",
+    "admin:promote": "node scripts/promote-admin.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.20.0",
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "express-rate-limit": "^8.7.6",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.3",
+    "morgan": "^1.10.0",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.0",
+    "nodemailer": "^10.6.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "prisma": "^5.20.0",
+    "supertest": "^7.3.2"
+  }
+}
