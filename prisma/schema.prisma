@@ -35,6 +35,13 @@ enum MessageDirection {
   OUTBOUND
 }
 
+enum EmailDeliveryStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
 model Business {
   id              String   @id @default(uuid())
   name            String
@@ -268,4 +275,38 @@ model WhatsappMessage {
   @@index([businessId, contactPhone, createdAt])
   @@index([businessId, createdAt])
   @@map("whatsapp_messages")
+}
+
+model VerificationChallenge {
+  id           String   @id @default(uuid())
+  method       String
+  destination  String
+  codeHash     String
+  expiresAt    DateTime
+  resendAt     DateTime
+  attemptsLeft Int      @default(5)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([method, destination])
+  @@index([expiresAt])
+  @@map("verification_challenges")
+}
+
+model EmailOutbox {
+  id            String              @id @default(uuid())
+  to            String
+  subject       String
+  text          String
+  html          String
+  status        EmailDeliveryStatus @default(PENDING)
+  attempts      Int                 @default(0)
+  nextAttemptAt DateTime            @default(now())
+  sentAt        DateTime?
+  lastError     String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([status, nextAttemptAt])
+  @@map("email_outbox")
 }

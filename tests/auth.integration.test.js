@@ -285,6 +285,51 @@ it("supports local signup verification through a development console code", asyn
   assert.equal(user.emailVerified, false);
 });
 
+it("enforces verification resend cooldown and bounded incorrect attempts", async () => {
+  process.env.SIGNUP_VERIFICATION_REQUIRED = "true";
+  const phone = uniquePhone();
+  let capturedLog = "";
+  const originalInfo = console.info;
+  console.info = (...args) => { capturedLog = args.join(" "); };
+
+  try {
+    await request(app)
+      .post("/api/auth/verification/request")
+      .send({ method: "whatsapp", destination: phone })
+      .expect(200);
+  } finally {
+    console.info = originalInfo;
+  }
+
+  const code = capturedLog.match(/(\d{6})$/)?.[1];
+  assert.ok(code);
+
+  await request(app)
+    .post("/api/auth/verification/request")
+    .send({ method: "whatsapp", destination: phone })
+    .expect(429);
+
+  const challenge = await prisma.verificationChallenge.findUnique({
+    where: { method_destination: { method: "whatsapp", destination: phone } },
+  });
+  assert.ok(challenge);
+  assert.notEqual(challenge.codeHash, code);
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await request(app)
+      .post("/api/auth/signup")
+      .send(signupPayload(phone, { verificationMethod: "whatsapp", verificationCode: "000000" }))
+      .expect(400);
+  }
+
+  await request(app)
+    .post("/api/auth/signup")
+    .send(signupPayload(phone, { verificationMethod: "whatsapp", verificationCode: "000000" }))
+    .expect(429);
+
+  await prisma.verificationChallenge.deleteMany({ where: { method: "whatsapp", destination: phone } });
+});
+
 it("supports ephemeral development phone OTP request and one-time verification", async () => {
   const phone = uniquePhone();
   let capturedLog = "";

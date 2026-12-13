@@ -63,7 +63,7 @@ export async function signup(input) {
     if (!destination) {
       throw new HttpError(400, "VERIFICATION_DESTINATION_REQUIRED", "A destination is required for verification.");
     }
-    consumeSignupVerification(input.verificationMethod, destination, input.verificationCode);
+    await consumeSignupVerification(input.verificationMethod, destination, input.verificationCode);
   }
 
   const passwordHash = await bcrypt.hash(input.password, 12);
