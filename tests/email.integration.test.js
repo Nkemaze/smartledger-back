@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { createServer } from "node:net";
 import { after, it } from "node:test";
 import request from "supertest";
@@ -120,4 +120,48 @@ it("sends signup verification emails through Nodemailer over configured SMTP", a
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;
   }
+});
+
+it("records signed email bounce webhooks and rejects invalid signatures", async () => {
+  process.env.EMAIL_BOUNCE_WEBHOOK_SECRET = "email-bounce-test-secret";
+  const recipient = `bounce-${randomUUID()}@example.test`;
+  const outbox = await prisma.emailOutbox.create({
+    data: {
+      to: recipient,
+      subject: "Bounce test",
+      text: "Bounce test",
+      html: "<p>Bounce test</p>",
+      status: "SENT",
+      providerMessageId: `provider-${randomUUID()}`,
+    },
+  });
+
+  const payload = {
+    recipient,
+    providerMessageId: outbox.providerMessageId,
+    status: "BOUNCED",
+    reason: "Mailbox does not exist",
+  };
+  const body = JSON.stringify(payload);
+  const signature = createHmac("sha256", process.env.EMAIL_BOUNCE_WEBHOOK_SECRET).update(body).digest("hex");
+
+  await request(app)
+    .post("/api/auth/email/bounces")
+    .set("x-email-signature", `sha256=${signature}`)
+    .send(payload)
+    .expect(200);
+
+  const bounced = await prisma.emailOutbox.findUnique({ where: { id: outbox.id } });
+  assert.equal(bounced.status, "BOUNCED");
+  assert.equal(bounced.lastError, "EMAIL_BOUNCED");
+
+  await request(app)
+    .post("/api/auth/email/bounces")
+    .set("x-email-signature", "sha256=invalid")
+    .send(payload)
+    .expect(401);
+
+  await prisma.emailBounce.deleteMany({ where: { recipient } });
+  await prisma.emailOutbox.delete({ where: { id: outbox.id } });
+  delete process.env.EMAIL_BOUNCE_WEBHOOK_SECRET;
 });

@@ -9,7 +9,7 @@ This document describes the state of the JavaScript backend in `smartledger-back
 - The JavaScript port has implemented the main SmartLedger API route families.
 - The local Express, authentication, business, CRM, inventory, transaction, tax, reporting, notification, subscription, sync, archive, and WhatsApp adapter areas are working in development/test use.
 - Database migrations and the demo seed have been carried over and verified locally.
-- The automated JavaScript suite currently passes **17 of 17 tests**.
+- The automated JavaScript suite currently passes **18 of 18 tests**.
 - Real SMS, WhatsApp provider delivery, phone OTP delivery, hosted AI, payment collection, cloud file storage, and complete production hardening are **not implemented**.
 - The original TypeScript project remains separate and unchanged.
 
@@ -17,7 +17,7 @@ This document describes the state of the JavaScript backend in `smartledger-back
 
 | Check | Status | Evidence |
 |---|---|---|
-| JavaScript test suite | **Passing** | `npm test`: 17 tests passed, 0 failed |
+| JavaScript test suite | **Passing** | `npm test`: 18 tests passed, 0 failed |
 | Local PostgreSQL connection | **Implemented** | `npm run db:check` configured and documented |
 | Prisma migrations | **Implemented** | Migration history preserved; clean-database verification available |
 | Repeatable demo seed | **Implemented** | Idempotent seed workflow documented and present |
@@ -217,8 +217,8 @@ These features have working local behavior but are not production integrations:
 
 ### Signup email verification
 
-- **Working:** Development console codes, SMTP/Nodemailer delivery, SMTP verification test tooling, persistent verification challenges, hashed codes, resend cooldown, bounded incorrect attempts, and a durable database-backed email outbox with retries.
-- **Incomplete:** Production deployment/provider operations, branded templates, bounce handling, and distributed IP/device-level abuse controls.
+- **Working:** Branded HTML/plain-text templates, development console codes, SMTP/Nodemailer delivery, SMTP startup validation, persistent verification challenges, hashed codes, resend cooldown, bounded incorrect attempts, persistent destination/IP abuse windows, provider message IDs, signed bounce webhooks, and a durable database-backed email outbox with retries.
+- **Incomplete:** Hosted-provider-specific bounce configuration, shared Redis deployment controls, and provider-domain reputation operations.
 
 ### Phone OTP
 
@@ -308,16 +308,16 @@ The following items may require additional implementation or product decisions b
 
 ## Automated test coverage
 
-The current suite contains 17 tests in six areas:
+The current suite contains 18 tests in six areas:
 
 1. Shared API foundations.
 2. Authentication, staff, and platform administration.
-3. Signup verification, resend limits, attempt limits, and phone OTP development behavior.
-4. SMTP/Nodemailer delivery using a local mock SMTP server.
+3. Signup verification, resend limits, attempt limits, hashed challenges, and phone OTP development behavior.
+4. SMTP/Nodemailer delivery and signed bounce webhook handling using a local mock SMTP server.
 5. Inventory, CRM, and atomic transaction stock workflows.
 6. Tax, reports, notifications, subscriptions, advisor, archive, sync, WhatsApp, and daily summaries.
 
-The suite passed all 17 tests on 13 December 2026 with no failures.
+The suite passed all 18 tests on 13 December 2026 with no failures.
 
 ## Comparison with the TypeScript backend
 

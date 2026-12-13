@@ -3,6 +3,7 @@ import { prisma } from "../../config/prisma.js";
 import { HttpError } from "../../utils/http-error.js";
 import { isEmailConfigured } from "../../services/email.service.js";
 import { processEmailOutbox } from "../../jobs/email-outbox.job.js";
+import { signupVerificationTemplate } from "../../services/email-template.service.js";
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 45 * 1000;
@@ -51,7 +52,7 @@ function normalizeDestination(method, destination) {
   return method === "email" ? destination.trim().toLowerCase() : destination.trim();
 }
 
-export async function requestSignupVerification(method, destination) {
+export async function requestSignupVerification(method, destination, requestIp) {
   if (method === "email" && !isEmailConfigured() && process.env.NODE_ENV === "production") {
     throw new HttpError(503, "EMAIL_NOT_CONFIGURED", "Configure SMTP before requesting email verification in production.");
   }
@@ -60,6 +61,7 @@ export async function requestSignupVerification(method, destination) {
   }
 
   const normalizedDestination = normalizeDestination(method, destination);
+  await enforceVerificationAbuse(method, normalizedDestination, requestIp);
   const now = new Date();
   const current = await prisma.verificationChallenge.findUnique({
     where: { method_destination: { method, destination: normalizedDestination } },
@@ -89,12 +91,13 @@ export async function requestSignupVerification(method, destination) {
   });
 
   if (method === "email" && isEmailConfigured()) {
+    const template = signupVerificationTemplate(code);
     await prisma.emailOutbox.create({
       data: {
         to: normalizedDestination,
-        subject: "Your SmartLedger verification code",
-        text: `Your SmartLedger verification code is ${code}. It expires in 10 minutes. Do not share this code with anyone.`,
-        html: `<div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px"><h2>SmartLedger</h2><p>Use this code to verify your account:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px">${code}</p><p>This code expires in 10 minutes. If you did not request it, ignore this email.</p></div>`,
+        subject: template.subject,
+        text: template.text,
+        html: template.html,
       },
     });
     await processEmailOutbox();
@@ -136,4 +139,48 @@ export async function consumeSignupVerification(method, destination, code) {
   }
 
   await prisma.verificationChallenge.delete({ where: { id: entry.id } });
+}
+
+async function enforceVerificationAbuse(method, destination, requestIp) {
+  const windowMs = 15 * 60 * 1000;
+  const now = new Date();
+  const scopes = [
+    { type: "destination", key: `${method}:${destination}`, limit: 5 },
+  ];
+  if (requestIp) scopes.push({ type: "ip", key: requestIp, limit: 30 });
+
+  for (const scope of scopes) {
+    const scopeKeyHash = createHash("sha256").update(scope.key).digest("hex");
+    let record = await prisma.verificationAbuseRecord.findUnique({
+      where: { scopeType_scopeKeyHash: { scopeType: scope.type, scopeKeyHash } },
+    });
+
+    if (record?.blockedUntil && record.blockedUntil > now) {
+      const seconds = Math.ceil((record.blockedUntil.getTime() - now.getTime()) / 1000);
+      throw new HttpError(429, "VERIFICATION_ABUSE_LIMITED", `Too many verification requests. Try again in ${seconds} seconds.`);
+    }
+
+    const windowExpired = !record || record.windowStartedAt <= new Date(now.getTime() - windowMs);
+    const nextCount = windowExpired ? 1 : record.requestCount + 1;
+    const blockedUntil = nextCount > scope.limit ? new Date(now.getTime() + windowMs) : null;
+
+    if (record) {
+      record = await prisma.verificationAbuseRecord.update({
+        where: { id: record.id },
+        data: {
+          requestCount: nextCount,
+          windowStartedAt: windowExpired ? now : record.windowStartedAt,
+          blockedUntil,
+        },
+      });
+    } else {
+      record = await prisma.verificationAbuseRecord.create({
+        data: { scopeType: scope.type, scopeKeyHash, requestCount: 1, windowStartedAt: now },
+      });
+    }
+
+    if (blockedUntil) {
+      throw new HttpError(429, "VERIFICATION_ABUSE_LIMITED", "Too many verification requests. Try again later.");
+    }
+  }
 }

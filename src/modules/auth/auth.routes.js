@@ -12,3 +12,4 @@ authRouter.post("/verification/request", verificationRequestLimiter, validate(re
 authRouter.post("/otp/request", verificationRequestLimiter, validate(otpRequestSchema), authController.requestOtp);
 authRouter.post("/otp/verify", validate(otpVerifySchema), authController.verifyOtp);
 authRouter.get("/verification/channels", authController.verificationChannels);
+authRouter.post("/email/bounces", authController.emailBounceWebhook);

@@ -9,6 +9,10 @@ import { apiRouter } from "./routes/api.routes.js";
 
 export const app = express();
 
+if (process.env.TRUST_PROXY === "true") {
+  app.set("trust proxy", 1);
+}
+
 morgan.token("request-id", (req) => req.requestId ?? "-");
 app.use(helmet());
 app.use(cors());

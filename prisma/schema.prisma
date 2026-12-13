@@ -40,6 +40,7 @@ enum EmailDeliveryStatus {
   PROCESSING
   SENT
   FAILED
+  BOUNCED
 }
 
 model Business {
@@ -294,19 +295,53 @@ model VerificationChallenge {
 }
 
 model EmailOutbox {
-  id            String              @id @default(uuid())
-  to            String
-  subject       String
-  text          String
-  html          String
-  status        EmailDeliveryStatus @default(PENDING)
-  attempts      Int                 @default(0)
-  nextAttemptAt DateTime            @default(now())
-  sentAt        DateTime?
-  lastError     String?
-  createdAt     DateTime            @default(now())
-  updatedAt     DateTime            @updatedAt
+  id              String              @id @default(uuid())
+  to              String
+  subject         String
+  text            String
+  html            String
+  status          EmailDeliveryStatus @default(PENDING)
+  attempts        Int                 @default(0)
+  nextAttemptAt   DateTime            @default(now())
+  providerMessageId String?
+  sentAt          DateTime?
+  bouncedAt       DateTime?
+  lastError       String?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  bounces EmailBounce[]
 
   @@index([status, nextAttemptAt])
   @@map("email_outbox")
+}
+
+model EmailBounce {
+  id              String    @id @default(uuid())
+  emailOutboxId   String?
+  emailOutbox     EmailOutbox? @relation(fields: [emailOutboxId], references: [id], onDelete: SetNull)
+  providerMessageId String?
+  recipient       String
+  status          String
+  reason          String?
+  receivedAt      DateTime  @default(now())
+
+  @@index([recipient, receivedAt])
+  @@index([providerMessageId])
+  @@map("email_bounces")
+}
+
+model VerificationAbuseRecord {
+  id           String   @id @default(uuid())
+  scopeType    String
+  scopeKeyHash String
+  requestCount Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  blockedUntil DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([scopeType, scopeKeyHash])
+  @@index([blockedUntil])
+  @@map("verification_abuse_records")
 }

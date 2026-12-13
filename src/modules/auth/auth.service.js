@@ -138,9 +138,9 @@ export async function login(input) {
   };
 }
 
-export async function requestVerification(input) {
+export async function requestVerification(input, requestIp) {
   const destination = input.method === "email" ? input.destination.toLowerCase() : input.destination;
-  const result = await requestSignupVerification(input.method, destination);
+  const result = await requestSignupVerification(input.method, destination, requestIp);
   return {
     message: result.delivery === "email" ? "Verification email sent." : "Local verification code generated; check the API server console.",
     ...result,

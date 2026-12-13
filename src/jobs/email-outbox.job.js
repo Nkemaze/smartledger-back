@@ -22,7 +22,7 @@ export async function processEmailOutbox() {
   if (claimed.count !== 1) return { processed: 0 };
 
   try {
-    await sendEmail({
+    const delivery = await sendEmail({
       to: pending.to,
       subject: pending.subject,
       text: pending.text,
@@ -30,7 +30,7 @@ export async function processEmailOutbox() {
     });
     await prisma.emailOutbox.update({
       where: { id: pending.id },
-      data: { status: "SENT", sentAt: new Date(), lastError: null },
+      data: { status: "SENT", sentAt: new Date(), providerMessageId: delivery.providerMessageId, lastError: null },
     });
     return { processed: 1 };
   } catch (error) {
